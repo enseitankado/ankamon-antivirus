@@ -1,0 +1,22 @@
+{
+  "av_malware": {
+    "label": "Zararlı yazılım bulundu",
+    "description": "Antivirüs taraması (Sağlık ▸ Antivirüs) cihazda zararlı dosya buldu. Dosyaya dokunulmaz: karantina ya da yok sayma kararını kullanıcı verir; bütün bulgulara karar verilince kayıt biter. Kayıt ve bildirim metni dosya yolu içermez.",
+    "level": "bad",
+    "scan": false,
+    "source": "Antivirüs",
+    "source_detail": "Antivirüs taramalarının bulguları (Ankamon ClamAV, Windows'ta Microsoft Defender).",
+    "every": "60 sn",
+    "advice": "Ankamon ▸ Sağlık ▸ Antivirüs'te bulguyu inceleyin; karantinaya alın ya da yok sayın."
+  },
+  "av_signature_old": {
+    "label": "Antivirüs imzaları eski",
+    "description": "Ankamon'daki antivirüs imzaları belirlenen günden eski (Sağlık ▸ Antivirüs ▸ Ayarlar, varsayılan 3 gün). Cihazlara imza buradan dağıtıldığından bütün taramalar eski imzayla yapılır.",
+    "level": "warn",
+    "scan": false,
+    "source": "Antivirüs",
+    "source_detail": "Ankamon'daki imza veritabanının yapım zamanı.",
+    "every": "15 dk",
+    "advice": "Ankamon ▸ Sağlık ▸ Antivirüs'te İmzaları güncelle'yi deneyin; sürerse internet erişimini denetleyin."
+  }
+}

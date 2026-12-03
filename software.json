@@ -1,0 +1,5 @@
+[
+  { "category": "Güvenlik", "name": "ClamAV",
+    "role": "Antivirüs taramaları: merkezi motor ve cihazlara dağıtılan motor (GPL-2.0-only; RAR desteği UnRAR lisanslı). Eklenti ilk açılışta resmi imajdan ve paketten indirir.",
+    "version_file": "/data/ext/antivirus/engine/central/ready.json", "service": "antivirus", "url": "https://www.clamav.net" }
+]

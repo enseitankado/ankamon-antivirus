@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Özgür Koca <ozgurkoca@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Yorum taşıyamayan dosyaların telif/lisans bilgisi (REUSE 3.x); geri kalanların başında SPDX başlığı var.
+version = 1
+SPDX-PackageName = "ankamon-antivirus"
+SPDX-PackageSupplier = "Özgür Koca <ozgurkoca@gmail.com>"
+SPDX-PackageDownloadLocation = "https://github.com/enseitankado/ankamon-antivirus"
+
+[[annotations]]
+path = ["*.json", "**/*.json"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Özgür Koca <ozgurkoca@gmail.com>"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

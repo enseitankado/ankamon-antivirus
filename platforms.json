@@ -1,0 +1,6 @@
+{
+  "functions": [
+    { "id": "antivirus", "title": "Antivirüs taraması", "menu": ["Antivirüs taraması…"], "jobs": ["av_scan"],
+      "impl": { "linux": "ClamAV — merkezde (SSH akışı) ya da cihazda korumalı systemd birimi", "windows": "Microsoft Defender (MpCmdRun, yalnız bildir)" } }
+  ]
+}

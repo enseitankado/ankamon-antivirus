@@ -1,0 +1,16 @@
+{
+  "$schema": "https://qooxdoo.org/schema/Manifest-2-0-0.json",
+  "info": {
+    "name": "ankamon-antivirus",
+    "summary": "Ankamon antivirüs eklentisi (ClamAV ve Microsoft Defender ile cihazlarda zararlı taraması)",
+    "version": "0.1.0"
+  },
+  "provides": {
+    "namespace": "ankamonext.antivirus",
+    "encoding": "utf-8",
+    "class": "source/class"
+  },
+  "requires": {
+    "@qooxdoo/framework": "^7.9.3"
+  }
+}
