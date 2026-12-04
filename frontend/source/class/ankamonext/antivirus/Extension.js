@@ -28,9 +28,25 @@
 /**
  * ankamon-antivirus eklentisinin arayüz kayıtları (çekirdek ankamon.ext.Extensions kancaları; eklenti yalnız etkinse kaydolur):
  *  - Sağlık ▸ Antivirüs sekmesi (addPageTab "anomalies"; yetki "antivirus") ve Sağlık ▸ Yardım ▸ Kılavuz'daki bölümü;
- *  - cihaz sağ menüsü / araç çubuğu Dosyalar ▸ Antivirüs taraması… (addDeviceMenu, parent "Dosyalar"; Linux ve Windows);
+ *  - cihaz sağ menüsü / araç çubuğu Dosyalar ▸ Antivirüs taraması… ve Yönet ▸ Antivirüs taraması… (addDeviceMenu, parent
+ *    "Dosyalar" ve "Yönet"; Linux ve Windows);
  *  - hazır komut "Antivirüs taraması" (Komut çalıştır, Komut menüsü sabitleri) ve Sistem ▸ Zamanlanmış görevler'de "av_scan"
  *    görevi (addReadyCommandSource schedule — sunucuda görev türünü eklentinin backend/boot.php'si kaydeder).
+ *
+ * ZAMANLANMIŞ GÖREV SÖZLEŞMESİ (KALICI — kullanıcı isteği 2026-12-04: "eklenti geliştirilirken, özellik eklenip çıkarılırken
+ * zamanlanmış görev olarak antivirüs tam çalışsın"). Taramaya dokunan her değişiklikte şu zincir birlikte korunur; biri
+ * kırılırsa zamanlanmış tarama sessizce çalışmaz. tests/test_schedule_contract.py bunları denetler:
+ *  1. backend/boot.php: JobTypes::add('av_scan', spec, 'Antivirüs taraması') — üçüncü değer (ad) zamanlanabilirliği açar;
+ *     spec AntivirusApi::spec($request) ile elle tarama ve zamanlanmış görev AYNI doğrulamadan geçer.
+ *  2. AntivirusApi::spec: zamanlanmış görev gövdesi {type:"av_scan", kind, paths, level, engine, off_lesson} — yeni alan
+ *     eklenirse varsayılanlı olmalı (eski kayıtlı zamanlamalar job_request'te o alan olmadan durur), alan kaldırılırsa
+ *     spec eski gövdeyi yine kabul etmeli (bilinmeyen alanı yok saymalı).
+ *  3. worker/job_types.py "av_scan" işleyicisi (JOB_TYPES): zamanlayıcının açtığı işin her hedefini store.enqueue ile
+ *     antivirüs kuyruğuna ekler, parametreleri varsayılanla okur (.get); kuyruk reddederse hedef nedeniyle "başarısız" olur.
+ *  4. Bu dosyadaki __readyCommands: schedule.matches(req) av_scan'ı tanır, schedule.form → ScanDialog.scheduleForm alanları
+ *     çizer ve values() spec'in kabul ettiği gövdeyi verir. Çekirdek bu formu Zamanlanmış görevler ▸ Görev türü
+ *     "Antivirüs taraması" seçeneğinde (ve Hazır işlem listesinde) kullanır; id/label/type değişirse eski kayıtlar açılmaz.
+ *  5. Yetki "antivirus.scan" hem elle hem zamanlanmış görevde aynı; eklenti pasifken görev "devre dışı" ile biter.
  * Dosya yöneticisindeki "Antivirüs taraması" eklentinin filemanager/ betiğindedir (FileBrowser sayfasına çekirdek ekler).
  */
 qx.Class.define("ankamonext.antivirus.Extension", {
@@ -58,11 +74,14 @@ qx.Class.define("ankamonext.antivirus.Extension", {
           create: page => new ankamonext.antivirus.Tab(page)
         });
       }
-      E.addDeviceMenu({
-        parent: "Dosyalar",
+      // Aynı madde iki grupta (kullanıcı isteği 2026-12-04: Dosyalar ▸ Antivirüs taraması "Yönet" altında da olsun). Her grup
+      // kendi menü düğmesini kurar (qx'te bir widget tek üst öğeye bağlanır); araç çubuğunun Yönet/Dosyalar düğmeleri sağ menüyü
+      // yansıttığı için orada da görünür (çekirdek ui.devices.ActionBar mirror).
+      ["Dosyalar", "Yönet"].forEach(parent => E.addDeviceMenu({
+        parent,
         platforms: ["linux", "windows"],
         build: (device, devices, user) => this.__menuItem(devices, user || sessionUser)
-      });
+      }));
       if (E.addReadyCommandSource) {
         E.addReadyCommandSource({ name: "antivirus", list: user => this.__readyCommands(user || sessionUser) });
       }
