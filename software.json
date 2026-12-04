@@ -1,5 +1,11 @@
 [
   { "category": "Güvenlik", "name": "ClamAV",
     "role": "Antivirüs taramaları: merkezi motor ve cihazlara dağıtılan motor (GPL-2.0-only; RAR desteği UnRAR lisanslı). Eklenti ilk açılışta resmi imajdan ve paketten indirir.",
-    "version_file": "/data/ext/antivirus/engine/central/ready.json", "service": "antivirus", "url": "https://www.clamav.net" }
+    "version_file": "/data/ext/antivirus/engine/central/ready.json", "service": "antivirus", "url": "https://www.clamav.net" },
+  { "category": "Güvenlik", "name": "ClamAV (Linux cihaz paketi)", "where": "cache", "license": "GPL-2.0-only",
+    "role": "Büyük dizinler ve tam taramalar için Linux cihazlarda yerel tarama: resmi .deb paketinden clamd + libclamav, cihaza /opt/ankamon-av altına kurulur. Ankamon'da hazırlanır, cihaza oradan iner.",
+    "version_file": "/data/ext/antivirus/engine/device/device-bundle.json", "url": "https://github.com/Cisco-Talos/clamav" },
+  { "category": "Güvenlik", "name": "Microsoft Defender", "where": "device",
+    "role": "Windows cihazlarda tarama (MpCmdRun) ve onaylı karantina / geri alma. Windows'la gelir, eklenti kurmaz; motor ve imza sürümü her taramanın kaydında.",
+    "url": "https://learn.microsoft.com/defender-endpoint/command-line-arguments-microsoft-defender-antivirus" }
 ]
