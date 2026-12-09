@@ -58,7 +58,7 @@ def put_agent(access, ip: str) -> None:
     with open(AGENT, "rb") as f:
         data = f.read()
     sha = hashlib.sha256(data).hexdigest()
-    remote.run(access, ip, r'''command -v python3 >/dev/null || { echo "Cihazda python3 yok." >&2; exit 9; }
+    remote.managed_run(access, ip, r'''command -v python3 >/dev/null || { echo "Cihazda python3 yok." >&2; exit 9; }
 [ "$(sha256sum "$1" 2>/dev/null | cut -d' ' -f1)" = "$2" ] && { cat >/dev/null; exit 0; }
 mkdir -p "${1%/*}" && chmod 755 "${1%/*}" && cat > "$1.tmp" && [ "$(sha256sum "$1.tmp" | cut -d' ' -f1)" = "$2" ] && chmod 644 "$1.tmp" && mv -f "$1.tmp" "$1"''',
                AGENT_PATH, sha, stdin=data, timeout=60)
@@ -221,7 +221,7 @@ def run(conn, access, scan: dict, cfg: dict, opts: dict, control) -> str:
         # Çıkarılan disk: alanın bağlama noktası artık yoksa tarama "yarım".
         points = [a[3] for a in areas if a[3]]
         if points:
-            gone = remote.run(access, ip, 'for p in "$@"; do mountpoint -q -- "$p" || printf "%s\\n" "$p"; done', *points).decode("utf-8", "replace").strip()
+            gone = remote.managed_run(access, ip, 'for p in "$@"; do mountpoint -q -- "$p" || printf "%s\\n" "$p"; done', *points).decode("utf-8", "replace").strip()
             if gone:
                 store.update(conn, sid, note="Tarama sırasında çıkarılan disk: " + ", ".join(gone.splitlines())[:300])
                 return "partial"

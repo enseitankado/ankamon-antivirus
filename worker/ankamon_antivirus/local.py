@@ -59,7 +59,7 @@ exit 0'''
 
 
 def probe(access, ip: str, bundle: str, sig: str) -> dict:
-    out = remote.run(access, ip, _PROBE, bundle or "-", sig or "-", timeout=30).decode("utf-8", "replace")
+    out = remote.managed_run(access, ip, _PROBE, bundle or "-", sig or "-", timeout=30).decode("utf-8", "replace")
     return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
 
 
@@ -130,14 +130,14 @@ def deploy(access, ip: str, p: dict, sig: dict) -> None:
     if not p.get("db"):
         for item in sig["files"]:
             # Aynı dosya önceki sürümde varsa bağlanır (main.cvd nadiren değişir), yoksa gönderilir.
-            if remote.run(access, ip, _HAVE_SIG, sig["version"], item["name"], item["sha256"], timeout=120).strip() == b"var":
+            if remote.managed_run(access, ip, _HAVE_SIG, sig["version"], item["name"], item["sha256"], timeout=120).strip() == b"var":
                 continue
             with open(item["path"], "rb") as f:
                 data = f.read()
             gz = zlib.compressobj(6, zlib.DEFLATED, 31)
             remote.run(access, ip, _PUT_SIG, sig["version"], item["name"], item["sha256"],
                        stdin=gz.compress(data) + gz.flush(), timeout=900)
-        remote.run(access, ip, _SIG_DONE, sig["version"])
+        remote.managed_run(access, ip, _SIG_DONE, sig["version"])
 
 
 # Tarama dizini yalnız kimliği değişince sıfırlanır (aynı kimlik = sürdürme).
@@ -235,7 +235,7 @@ def start(conn, access, scan: dict, cfg: dict, opts: dict, p: dict) -> None:
              request = NULL, note = '', updated_at = now()""", (scan["device_id"], bundle["version"], version))
     if p.get("scan") != str(sid):
         conn.execute("UPDATE av_scans SET progress_offset = 0 WHERE id = %s", (sid,))
-    remote.run(access, ip, _PREPARE, str(sid), timeout=90)
+    remote.managed_run(access, ip, _PREPARE, str(sid), timeout=90)
     full = {**cfg, "id": sid, "level": scan["level"], "busy_level": BUSY_LEVEL,
             "levels": {str(k): [v[1], v[2]] for k, v in LEVELS.items()}, "engine_version": bundle["version"]}
     conf = engine.conf_lines(f"{BASE}/db/{version}", "/run/ankamon-av/clamd.sock", 4, f"{DEV}/{bundle['version']}/certs",
@@ -245,7 +245,7 @@ def start(conn, access, scan: dict, cfg: dict, opts: dict, p: dict) -> None:
                        ("known.bin", pool.known_blob(conn, version, bundle["version"], opts["clean_days"])),
                        ("clamd.conf", conf.encode())):
         remote.run(access, ip, _PUT_FILE, name, stdin=data, timeout=120)
-    remote.run(access, ip, _START, bundle["version"], *_quota(scan["level"]), _PROCS, timeout=90)
+    remote.managed_run(access, ip, _START, bundle["version"], *_quota(scan["level"]), _PROCS, timeout=90)
 
 
 _POLL = r'''[ "$(cat /var/lib/ankamon-av/scan/id 2>/dev/null)" = "$1" ] || { echo yok; exit 0; }
@@ -301,7 +301,7 @@ exit 0'''
 def control(access, scan: dict, level: int, stop: str = "", effective: int | None = None) -> None:
     """Kademe / duraklat / iptal: ajan 2 sn'de okur. Systemd dilimine uygulanan (ders/oturum nedeniyle düşürülmüş) kademe yazılır."""
     data = {"level": level, **({"stop": stop} if stop else {})}
-    remote.run(access, scan["ip"], _CONTROL, str(scan["id"]), *_quota(effective or level), stdin=json.dumps(data).encode())
+    remote.managed_run(access, scan["ip"], _CONTROL, str(scan["id"]), *_quota(effective or level), stdin=json.dumps(data).encode())
 
 
 _FINISH = r'''[ "$(cat /var/lib/ankamon-av/scan/id 2>/dev/null)" = "$1" ] || exit 0
@@ -315,11 +315,11 @@ def finish(conn, access, scan: dict, ok: bool) -> None:
     if ok and scan["kind"] == "full":
         raw = zlib.decompress(remote.run(access, scan["ip"], "gzip -c /var/lib/ankamon-av/scan/hashes.raw", timeout=300), 31)
         pool.save_inventory(conn, scan["device_id"], (raw[k:k + 32] for k in range(0, len(raw) - 31, 32)))
-    remote.run(access, scan["ip"], _FINISH, str(scan["id"]), timeout=90)
+    remote.managed_run(access, scan["ip"], _FINISH, str(scan["id"]), timeout=90)
 
 
 def stop(access, scan: dict) -> None:
-    remote.run(access, scan["ip"], r'''[ "$(cat /var/lib/ankamon-av/scan/id 2>/dev/null)" = "$1" ] || exit 0
+    remote.managed_run(access, scan["ip"], r'''[ "$(cat /var/lib/ankamon-av/scan/id 2>/dev/null)" = "$1" ] || exit 0
 systemctl stop ankamon-av-scan 2>/dev/null; systemctl stop ankamon-av-engine 2>/dev/null; exit 0''', str(scan["id"]), timeout=90)
 
 

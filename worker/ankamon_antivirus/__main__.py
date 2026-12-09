@@ -358,7 +358,7 @@ def cancel_idle(conn, r: dict) -> None:
         def clean():
             try:
                 if r["engine"] == "local":
-                    remote.run(access, scan["ip"], local._FINISH, str(scan["id"]), timeout=90)
+                    remote.managed_run(access, scan["ip"], local._FINISH, str(scan["id"]), timeout=90)
                 else:
                     defender.finish(access, scan)
             except (remote.Unreachable, remote.RemoteError) as e:

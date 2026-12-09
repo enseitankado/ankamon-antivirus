@@ -401,5 +401,36 @@ class DefenderTest(unittest.TestCase):
         self.assertTrue(base64.b64decode(sent[1].split()[-1]).decode("utf-16-le").rstrip().endswith("exit 0"))
 
 
+class RemotePathTest(unittest.TestCase):
+    """Tek seferlik metin adımları Ansible kapısından (remote._managed), canlı ya da ikili veri doğrudan ssh'ten
+    (remote._exec) geçer (kullanıcı isteği 2026-12-09; ayrım remote.py belgesinde)."""
+
+    def setUp(self):
+        from ankamon_antivirus import central, local
+        self.local, self.central = local, central
+        self.calls = []
+        real = (remote._exec, remote._managed)
+        remote._exec = lambda a, i, rem, *k: self.calls.append(("ssh", rem)) or b"aktif\n{}"
+        remote._managed = lambda a, i, rem, *k: self.calls.append(("ansible", rem)) or b"aktif\n{}"
+        self.addCleanup(lambda: setattr(remote, "_exec", real[0]) or setattr(remote, "_managed", real[1]))
+
+    def paths(self):
+        out = [p for p, _ in self.calls]
+        self.calls.clear()
+        return out
+
+    def test_one_shot_steps_go_through_ansible(self):
+        scan = {"id": 5, "ip": "x", "level": 2}
+        self.local.stop(None, scan)
+        defender.control(None, scan, 1)
+        defender.finish(None, scan)
+        self.central.put_agent(None, "x")
+        self.assertEqual(set(self.paths()), {"ansible"})
+
+    def test_progress_poll_stays_direct(self):
+        defender.poll(None, None, {"id": 5, "ip": "x"})
+        self.assertEqual(self.paths(), ["ssh"])
+
+
 if __name__ == "__main__":
     unittest.main()

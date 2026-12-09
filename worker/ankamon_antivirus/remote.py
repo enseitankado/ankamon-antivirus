@@ -26,11 +26,14 @@
 """Cihaza SSH (sshpass süzgeci üzerinden: onay, sabit kimlik ve anahtar orada uygulanır).
 
 İki yol (kullanıcı isteği 2026-12-09: canlı çıktı gerektirmeyen cihaz işleri Ansible'dan):
-  - managed_run / managed_powershell: tek seferlik yönetim işleri (karantina, geri yükleme, kaldırma) çekirdeğin Ansible
-    kapısından (ankamon.executor.ansible_gate) — aynı süzgeç, aynı anda gelen işler tek çalıştırmada birleşir.
-  - run / powershell / popen: tarama hattı (motor ve imza paketlerinin ikili aktarımı, ilerleme yoklaması, ikili özet
-    çıktısı, merkezi taramanın kalıcı «serve» kanalı) doğrudan ssh'de kalır: akış/ikili veri ve sık yoklama Ansible'a uygun
-    değil (çıktı ancak iş bitince gelir, metindir; her çalıştırma ~2 sn işlemci).
+  - managed_*: küçük metin girdili/çıktılı tek seferlik adımlar çekirdeğin Ansible kapısından (ankamon.executor.ansible_gate)
+    — aynı süzgeç, aynı anda gelen işler tek çalıştırmada birleşir: karantina, geri yükleme, kaldırma; taramanın hazırlık
+    yoklaması, imza denetimi, hazırla/başlat/denetim/bitir/durdur adımları, Defender planı ve görevi, ajanın konması,
+    çıkarılan disk denetimi.
+  - run / powershell / popen: canlı ya da ikili veri doğrudan ssh'de kalır — ilerleme yoklaması (Linux _POLL, Defender
+    poll), motor/imza paketleri ve known.bin gibi ikili dosya aktarımı, ikili özet çıktısı (hashes.raw), merkezi taramanın
+    büyük dosya listesi (list) ve kalıcı «serve» kanalı. Ansible çıktıyı ancak iş bitince ve metin olarak verir, her
+    çalıştırma ~2 sn işlemci tutar.
 """
 
 from __future__ import annotations
@@ -96,6 +99,13 @@ def managed_run(access, ip: str, script: str, *args: str, stdin: bytes | None = 
 def managed_powershell(access, ip: str, script: str, timeout: float = 60) -> bytes:
     body = "$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8\n" + script
     return _managed(access, ip, platforms.powershell_command(body), None, timeout)
+
+
+def managed_powershell_stdin(access, ip: str, script: str, timeout: float = 60) -> bytes:
+    """powershell_stdin() gibi, Ansible kapısından: uzun betik komut satırı sınırına takılmasın diye stdin'den okunur."""
+    boot = "$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " \
+           "$s=[IO.StreamReader]::new([Console]::OpenStandardInput(),[Text.Encoding]::UTF8).ReadToEnd(); Invoke-Expression $s"
+    return _managed(access, ip, platforms.powershell_command(boot), script.encode("utf-8"), timeout)
 
 
 def _managed(access, ip, remote, stdin, timeout) -> bytes:

@@ -94,7 +94,7 @@ def _q(text: str) -> str:
 
 
 def prepare(access, ip: str) -> dict:
-    return json.loads(remote.powershell(access, ip, _PLAN, timeout=90).decode("utf-8-sig", "replace").strip())
+    return json.loads(remote.managed_powershell(access, ip, _PLAN, timeout=90).decode("utf-8-sig", "replace").strip())
 
 
 def start(access, scan: dict, cfg: dict, paths: list[str]) -> None:
@@ -110,7 +110,7 @@ def start(access, scan: dict, cfg: dict, paths: list[str]) -> None:
         "$s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Days 2) -Priority 8\n"
         "Register-ScheduledTask -TaskName AnkamonAntivirus -Action $a -Settings $s -User SYSTEM -RunLevel Highest -Force | Out-Null\n"
         "Start-ScheduledTask -TaskName AnkamonAntivirus")
-    remote.powershell_stdin(access, scan["ip"], script, timeout=90)
+    remote.managed_powershell_stdin(access, scan["ip"], script, timeout=90)
 
 
 def poll(conn, access, scan: dict) -> tuple[str, dict]:
@@ -137,11 +137,11 @@ def poll(conn, access, scan: dict) -> tuple[str, dict]:
 
 def control(access, scan: dict, level: int, stop: str = "") -> None:
     data = json.dumps({"level": level, "stop": stop})
-    remote.powershell(access, scan["ip"], f"Set-Content '{DIR}\\control.json' -Value {_q(data)}", timeout=60)
+    remote.managed_powershell(access, scan["ip"], f"Set-Content '{DIR}\\control.json' -Value {_q(data)}", timeout=60)
 
 
 def finish(access, scan: dict) -> None:
-    remote.powershell(access, scan["ip"], "Unregister-ScheduledTask -TaskName AnkamonAntivirus -Confirm:$false -ErrorAction SilentlyContinue; "
+    remote.managed_powershell(access, scan["ip"], "Unregister-ScheduledTask -TaskName AnkamonAntivirus -Confirm:$false -ErrorAction SilentlyContinue; "
                       f"Remove-Item '{DIR}\\plan.json','{DIR}\\run.ps1','{DIR}\\status.json','{DIR}\\state.json','{DIR}\\control.json' -ErrorAction SilentlyContinue; exit 0",
                       timeout=60)
 
