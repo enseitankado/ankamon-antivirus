@@ -384,14 +384,17 @@ class QuarantineTest(unittest.TestCase):
 class DefenderTest(unittest.TestCase):
     def test_komutlar_windows_sinirinda_ve_temizlik_basarili_doner(self):
         sent = []
-        real, remote._exec = remote._exec, lambda a, i, rem, *k: sent.append(rem) or b"aktif\n{}"
+        fake = lambda a, i, rem, *k: sent.append(rem) or b"aktif\n{}"  # noqa: E731
+        # Tarama hattı doğrudan ssh (_exec), karantina gibi tek seferlik işler Ansible kapısı (_managed).
+        real, real_managed = remote._exec, remote._managed
+        remote._exec, remote._managed = fake, fake
         try:
             scan = {"id": 1, "ip": "x", "level": 2}
             defender.start(None, scan, {"lessons": [["08:30", "09:10"]] * 10, "lesson_days": [1, 2, 3]}, ["C:\\Users"])
             defender.finish(None, scan)
             defender.remediate(None, "x", "C:\\" + "uzun klasör\\" * 18 + "a.exe")
         finally:
-            remote._exec = real
+            remote._exec, remote._managed = real, real_managed
         self.assertTrue(all(len(c) < 8000 for c in sent))
         # PowerShell son komut başarısızsa 1 döner: silinecek dosya yokken biten tarama "Hata" olmasın.
         import base64

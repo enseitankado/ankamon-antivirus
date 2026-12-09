@@ -23,7 +23,15 @@
 # korunmalıdır; değiştirilmiş sürüm ağ üzerinden hizmet olarak sunulursa
 # kullanıcılarına kaynak kodu sunulmalıdır (AGPLv3 madde 4, 5, 7(b) ve 13).
 
-"""Cihaza SSH (sshpass süzgeci üzerinden: onay, sabit kimlik ve anahtar orada uygulanır)."""
+"""Cihaza SSH (sshpass süzgeci üzerinden: onay, sabit kimlik ve anahtar orada uygulanır).
+
+İki yol (kullanıcı isteği 2026-12-09: canlı çıktı gerektirmeyen cihaz işleri Ansible'dan):
+  - managed_run / managed_powershell: tek seferlik yönetim işleri (karantina, geri yükleme, kaldırma) çekirdeğin Ansible
+    kapısından (ankamon.executor.ansible_gate) — aynı süzgeç, aynı anda gelen işler tek çalıştırmada birleşir.
+  - run / powershell / popen: tarama hattı (motor ve imza paketlerinin ikili aktarımı, ilerleme yoklaması, ikili özet
+    çıktısı, merkezi taramanın kalıcı «serve» kanalı) doğrudan ssh'de kalır: akış/ikili veri ve sık yoklama Ansible'a uygun
+    değil (çıktı ancak iş bitince gelir, metindir; her çalıştırma ~2 sn işlemci).
+"""
 
 from __future__ import annotations
 
@@ -32,6 +40,7 @@ import shlex
 import subprocess
 
 from ankamon import platforms
+from ankamon.executor import ansible_gate
 
 SSH_OPTS = [
     "-T", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
@@ -76,6 +85,31 @@ def powershell_stdin(access, ip: str, script: str, timeout: float = 60) -> bytes
     boot = "$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; " \
            "$s=[IO.StreamReader]::new([Console]::OpenStandardInput(),[Text.Encoding]::UTF8).ReadToEnd(); Invoke-Expression $s"
     return _exec(access, ip, platforms.powershell_command(boot), script.encode("utf-8"), None, timeout)
+
+
+def managed_run(access, ip: str, script: str, *args: str, stdin: bytes | None = None, timeout: float = 60) -> bytes:
+    """run() gibi (aynı hata türleri), Ansible kapısından. stdin metin olmalı (UTF-8)."""
+    remote = "sh -c " + shlex.quote(script) + " sh " + " ".join(shlex.quote(a) for a in args)
+    return _managed(access, ip, remote, stdin, timeout)
+
+
+def managed_powershell(access, ip: str, script: str, timeout: float = 60) -> bytes:
+    body = "$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8\n" + script
+    return _managed(access, ip, platforms.powershell_command(body), None, timeout)
+
+
+def _managed(access, ip, remote, stdin, timeout) -> bytes:
+    user, password = access
+    res = ansible_gate.run_one({"ip": ip}, user, password, command=remote, stdin=stdin, timeout=int(timeout),
+                               connect_timeout=10)
+    if res["status"] == "timeout":
+        raise Unreachable("cihaz zamanında yanıt vermedi")
+    if res["rc"] == 0:
+        return res["stdout"].encode("utf-8")
+    err = [x for x in (res["stderr"] or res["output"]).strip().splitlines() if x.strip()]
+    if res["rc"] in (5, 255) or res["status"] == "unreachable":
+        raise Unreachable("SSH parolası reddedildi" if res["rc"] == 5 else (err[-1][:200] if err else "cihaza ulaşılamadı"))
+    raise RemoteError(err[-1][:300] if err else f"çıkış kodu {res['rc']}")
 
 
 def _exec(access, ip, remote, stdin, stdin_file, timeout) -> bytes:

@@ -332,5 +332,5 @@ systemctl stop ankamonav.slice 2>/dev/null; exit 0'''
 
 def uninstall(access, ip: str) -> str:
     """Motoru, imzaları ve tarama dosyalarını kaldırır; karantinada dosya varsa karantina dizini kalır."""
-    out = remote.run(access, ip, _UNINSTALL, timeout=120)
+    out = remote.managed_run(access, ip, _UNINSTALL, timeout=120)
     return "Kaldırıldı; karantinadaki dosyalar korunuyor." if b"karantina" in out else "Kaldırıldı."

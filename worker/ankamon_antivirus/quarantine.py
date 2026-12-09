@@ -43,7 +43,7 @@ _SCRIPT = os.path.join(os.path.dirname(__file__), "device_quarantine.py")
 def _linux(access, ip: str, req: dict) -> dict:
     with open(_SCRIPT, "rb") as f:
         code = f.read()
-    out = remote.run(access, ip, 'exec python3 -I - "$1"', json.dumps(req), stdin=code, timeout=180)
+    out = remote.managed_run(access, ip, 'exec python3 -I - "$1"', json.dumps(req), stdin=code, timeout=180)
     return json.loads(out)
 
 

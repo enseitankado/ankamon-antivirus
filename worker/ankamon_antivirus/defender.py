@@ -152,7 +152,7 @@ _MP = ("$mp=(Get-ChildItem \"$env:ProgramData\\Microsoft\\Windows Defender\\Plat
 
 def remediate(access, ip: str, path: str) -> dict:
     """Dosyayı Defender'a düzeltmeli taratır: Defender kendi karantinasına alır."""
-    out = remote.powershell(access, ip, _MP + (
+    out = remote.managed_powershell(access, ip, _MP + (
         f"$f={_q(path)}; if(-not (Test-Path -LiteralPath $f)){{ 'gone'; exit 0 }}\n"
         "& $mp -Scan -ScanType 3 -File $f | Out-Null; Start-Sleep 3; if(Test-Path -LiteralPath $f){ 'kaldi' } else { 'tamam' }"), timeout=300)
     word = out.decode("utf-8-sig", "replace").strip().splitlines()[-1:] or [""]
@@ -161,7 +161,7 @@ def remediate(access, ip: str, path: str) -> dict:
 
 
 def restore(access, ip: str, path: str) -> dict:
-    out = remote.powershell(access, ip, _MP + (
+    out = remote.managed_powershell(access, ip, _MP + (
         f"$f={_q(path)}; & $mp -Restore -FilePath $f | Out-Null; Start-Sleep 2; if(Test-Path -LiteralPath $f){{ 'tamam' }} else {{ 'olmadi' }}"),
         timeout=180)
     ok = out.decode("utf-8-sig", "replace").strip().endswith("tamam")
