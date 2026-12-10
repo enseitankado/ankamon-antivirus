@@ -118,7 +118,7 @@ def _managed(access, ip, remote, stdin, timeout) -> bytes:
         return res["stdout"].encode("utf-8")
     err = [x for x in (res["stderr"] or res["output"]).strip().splitlines() if x.strip()]
     if res["rc"] in (5, 255) or res["status"] == "unreachable":
-        raise Unreachable("SSH parolası reddedildi" if res["rc"] == 5 else (err[-1][:200] if err else "cihaza ulaşılamadı"))
+        raise Unreachable("cihaz yönetici parolası reddedildi" if res["rc"] == 5 else (err[-1][:200] if err else "cihaza ulaşılamadı"))
     raise RemoteError(err[-1][:300] if err else f"çıkış kodu {res['rc']}")
 
 
@@ -133,5 +133,5 @@ def _exec(access, ip, remote, stdin, stdin_file, timeout) -> bytes:
         return p.stdout
     err = [x for x in p.stderr.decode("utf-8", "replace").strip().splitlines() if x.strip()]
     if p.returncode in (5, 255):
-        raise Unreachable("SSH parolası reddedildi" if p.returncode == 5 else (err[-1][:200] if err else "cihaza ulaşılamadı"))
+        raise Unreachable("cihaz yönetici parolası reddedildi" if p.returncode == 5 else (err[-1][:200] if err else "cihaza ulaşılamadı"))
     raise RemoteError(err[-1][:300] if err else f"çıkış kodu {p.returncode}")

@@ -73,7 +73,7 @@ def unsuitable(p: dict, min_free_mb: int) -> str:
     if not p.get("python"):
         return "cihazda python3 yok"
     if p.get("uid") != "0":
-        return "root erişimi yok"
+        return "cihaz yönetici hesabıyla bağlanılmıyor"
     if not str(p.get("systemd", "")).isdigit() or int(p["systemd"]) < 247:
         return "systemd yok ya da sürümü eski"
     if int(p.get("free", 0)) < 800:
