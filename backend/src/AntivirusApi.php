@@ -116,6 +116,21 @@ final class AntivirusApi
         ];
     }
 
+    /**
+     * Süren taramaların hafif özeti — çekirdeğin alt çubuğundaki dönen simge (kullanıcı isteği 2026-12-10; ön yüz Extension
+     * addStatusIndicator) birkaç saniyede bir sorar; index 1000 tarama ve 2000 bulgu döndürdüğü için ayrı uç. Varlık grubu
+     * kapsamı devices JOIN'inin RLS'inden gelir (kısıtlı kullanıcı yalnız kendi cihazlarının taramasını görür).
+     */
+    public function active(Request $request, array $user): array
+    {
+        self::ensureEnabled();
+        return ['scans' => Db::all(
+            'SELECT s.status, s.files_total, s.files_done, ' . self::DEVICE . ' AS device
+             FROM av_scans s JOIN devices d ON d.id = s.device_id
+             WHERE s.status IN (' . implode(', ', array_map(fn($x) => "'$x'", self::ACTIVE)) . ') ORDER BY s.id'
+        )];
+    }
+
     /** Tarama ayrıntısı: taranamayan dosyalar (neden başına en çok 500 örnek). */
     public function show(Request $request, array $user): array
     {

@@ -31,7 +31,9 @@
  *  - cihaz sağ menüsü / araç çubuğu Dosyalar ▸ Antivirüs taraması… ve Yönet ▸ Antivirüs taraması… (addDeviceMenu, parent
  *    "Dosyalar" ve "Yönet"; Linux ve Windows);
  *  - hazır komut "Antivirüs taraması" (Komut çalıştır, Komut menüsü sabitleri) ve Sistem ▸ Zamanlanmış görevler'de "av_scan"
- *    görevi (addReadyCommandSource schedule — sunucuda görev türünü eklentinin backend/boot.php'si kaydeder).
+ *    görevi (addReadyCommandSource schedule — sunucuda görev türünü eklentinin backend/boot.php'si kaydeder);
+ *  - alt çubukta süren tarama simgesi (addStatusIndicator; GET /api/antivirus/active): tarama sürerken ya da sıradayken dönen
+ *    halka, tıklayınca Sağlık ▸ Antivirüs (kullanıcı isteği 2026-12-10).
  *
  * ZAMANLANMIŞ GÖREV SÖZLEŞMESİ (KALICI — kullanıcı isteği 2026-12-04: "eklenti geliştirilirken, özellik eklenip çıkarılırken
  * zamanlanmış görev olarak antivirüs tam çalışsın"). Taramaya dokunan her değişiklikte şu zincir birlikte korunur; biri
@@ -85,6 +87,41 @@ qx.Class.define("ankamonext.antivirus.Extension", {
       if (E.addReadyCommandSource) {
         E.addReadyCommandSource({ name: "antivirus", list: user => this.__readyCommands(user || sessionUser) });
       }
+      if (E.addStatusIndicator && this.can(sessionUser, "antivirus")) {
+        E.addStatusIndicator({
+          key: "antivirus", intervalMs: 5000,
+          poll: () => this.__activeScans(),
+          open: () => qx.event.message.Bus.dispatchByName(ankamon.ui.Shell.OPEN_PAGE, { page: "anomalies", tab: "antivirus" })
+        });
+      }
+    },
+
+    /**
+     * Alt çubuk simgesi: süren tarama varsa {text, hint}, yoksa null (simge gizlenir). Sırada bekleyen (ör. ders dışı saati ya
+     * da kapalı cihazı bekleyen — günlerce sürebilir), duraklatılmış ve cihazı kapalı taramalar simgeyi tek başına göstermez,
+     * süren tarama varken ipucunda sayılır.
+     */
+    async __activeScans() {
+      const scans = (await ankamon.io.Api.get("/antivirus/active")).scans || [];
+      const running = scans.filter(s => s.status === "running");
+      if (!running.length) {
+        return null;
+      }
+      const pct = s => (s.files_total > 0 ? ` %${Math.min(100, Math.floor(100 * s.files_done / s.files_total))}` : "");
+      const text = running.length === 1 ? "Antivirüs taraması" + pct(running[0]) : `Antivirüs taraması: ${running.length} cihaz`;
+      const lines = ["Süren antivirüs taramaları — tıklayın: Sağlık ▸ Antivirüs"];
+      const names = running.slice(0, 5).map(s => s.device + pct(s));
+      lines.push("Sürüyor: " + names.join(", ") + (running.length > 5 ? ` ve ${running.length - 5} cihaz daha` : ""));
+      const count = (status, label) => {
+        const n = scans.filter(s => s.status === status).length;
+        if (n) {
+          lines.push(`${label}: ${n} cihaz`);
+        }
+      };
+      count("queued", "Sırada");
+      count("paused", "Duraklatıldı");
+      count("device_off", "Cihaz kapalı (açılınca sürer)");
+      return { text, hint: lines.join("\n") };
     },
 
     /** Dosyalar ▸ Antivirüs taraması…: dizin ya da tam tarama penceresi (desteklenmeyen sistemdeki cihazlar çıkarılır). */

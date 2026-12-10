@@ -31,6 +31,9 @@ başlamaz, imzalar güncellenmez, sekme ve API uçları kapanır.
 - **Nereden başlatılır?** Sağlık ▸ Antivirüs ▸ *Tarama başlat…*; cihaz sağ menüsü / araç çubuğu *Dosyalar ▸ Antivirüs
   taraması…*; dosya yöneticisinde *Hızlı işlemler* kartı ve sağ tık menüsü; Komut çalıştır'daki hazır komut ve
   Sistem ▸ Zamanlanmış görevler.
+- **Süren tarama simgesi:** bir cihazda tarama sürerken alt çubukta dönen halka ve «Antivirüs taraması %…» görünür;
+  üzerine gelince hangi cihazlarda sürdüğü, tıklayınca Sağlık ▸ Antivirüs açılır (sırada bekleyen tarama tek başına
+  göstermez).
 - **Kaynak kullanımı:** beş kademe, tarama sürerken değiştirilebilir; ders saatinde ya da açık oturumda en düşüğe iner.
 - **Özet havuzu:** Ankamon'un kendi taradığı sistem dosyalarının özetleri başka cihazda yeniden taranmaz; kullanıcı
   dosyalarının özetleri havuza girmez. Yeni imza çıkınca yalnız referans cihazdaki kopya yeniden taranır.
@@ -53,7 +56,7 @@ cihaz başına varlık grubu kapsamını (yönetme yetkisi) denetler.
 | Yol | Ne |
 |---|---|
 | `backend/` | `AnkamonExt\Antivirus\AntivirusApi` (`/api/antivirus/…`), `boot.php`: `av_scan` görev türü (`Core\JobTypes`) |
-| `frontend/` | `ankamonext.antivirus.*`: Sağlık sekmesi (`addPageTab`), sağ menü (`addDeviceMenu`, Dosyalar altında), hazır komut + zamanlama formu (`addReadyCommandSource`) |
+| `frontend/` | `ankamonext.antivirus.*`: Sağlık sekmesi (`addPageTab`), sağ menü (`addDeviceMenu`, Dosyalar altında), hazır komut + zamanlama formu (`addReadyCommandSource`), alt çubuk simgesi (`addStatusIndicator`, `GET /api/antivirus/active`) |
 | `filemanager/` | Dosya yöneticisi eylemi (`window.__ankamonFbActions`) |
 | `worker/ankamon_antivirus/` | Ayrı süreç (`supervisor.conf`): motor hazırlığı (`provision.py`), kuyruk, imza güncelleme, merkezi tarama, cihaz ajanı, Defender |
 | `worker/job_types.py`, `worker/anomaly_rules.py` | Runner görev türü, anomali kuralları |

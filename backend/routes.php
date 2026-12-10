@@ -14,6 +14,7 @@ use AnkamonExt\Antivirus\AntivirusApi;
 // grubu kapsamını kendisi denetler (AssetGroupScope::requireDevice[s], MANAGE) — çekirdek yalnız device_ids/device_id'yi görür.
 return [
     ['GET',    '/api/antivirus',             [AntivirusApi::class, 'index'],     'antivirus'],
+    ['GET',    '/api/antivirus/active',      [AntivirusApi::class, 'active'],    'antivirus'],
     ['POST',   '/api/antivirus/scans',       [AntivirusApi::class, 'create'],    'antivirus.scan'],
     ['GET',    '/api/antivirus/scans/{id}',  [AntivirusApi::class, 'show'],      'antivirus'],
     ['POST',   '/api/antivirus/scans/{id}/control', [AntivirusApi::class, 'control'], 'antivirus.scan'],
