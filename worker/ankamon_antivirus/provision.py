@@ -83,6 +83,9 @@ def _ctx() -> ssl.SSLContext:
     ctx = ssl.create_default_context()
     if os.path.exists(MEB_CA):
         ctx.load_verify_locations(MEB_CA)
+        # Filtrenin sertifikalarında «Authority Key Identifier» yok; Python 3.13+ varsayılan VERIFY_X509_STRICT bunları
+        # reddeder. Zincir doğrulaması sürer (bkz. çekirdek ankamon.meb_tls).
+        ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
     return ctx
 
 
