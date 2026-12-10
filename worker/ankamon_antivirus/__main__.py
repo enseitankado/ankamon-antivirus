@@ -31,7 +31,6 @@ from __future__ import annotations
 import glob
 import logging
 import os
-import random
 import select
 import shutil
 import threading
@@ -48,8 +47,7 @@ log = logging.getLogger("ankamon.antivirus")
 
 TICK = 3
 POLL = 8
-UPDATE_EVERY = 4 * 3600
-UPDATE_RETRY = 1800
+UPDATE_RETRY = 1800        # yalnız sabit sürümlü motorun KURULUMU başarısızsa yeniden deneme (imza güncellemesi değil)
 RETRY_WAIT = 60            # motor/bellek beklerken kuyruktaki taramanın yeniden denenmesi
 
 _threads: dict[int, threading.Thread] = {}
@@ -380,22 +378,37 @@ def publish_engine(conn, opts: dict) -> None:
 
 
 def update_loop() -> None:
-    """İmza güncelleme taramadan bağımsızdır: birkaç saatte bir ve "İmzaları güncelle" istenince."""
-    wait = 5.0
+    """Motor hazırlığı ve imza güncellemesi taramadan bağımsızdır. İmzalar YALNIZ istenince güncellenir (kullanıcı isteği
+    2026-12-10: gömülü güncelleme kuralları zamanlanmış görevlere ayrıldı): Sistem ▸ Zamanlanmış görevler ▸ «Antivirüs
+    imzalarını güncelle» (varsayılan 4 saatte bir, göç 002; yalnız ankamon hesabı görür — worker/job_types.py) ve sekmedeki
+    «İmzaları güncelle»; ikisi de NOTIFY ankamon_antivirus 'update' gönderir. Burada sabit aralıklı imza denetimi yoktur.
+    Açılışta (ve eklenti sonradan açılınca) yalnız sabit sürümlü motor (provision.VERSION) hazırlanır; hazırsa dosya okunur,
+    hazırlanamazsa UPDATE_RETRY sonra yeniden denenir."""
+    wait: float | None = 5.0
     while True:
         _update_now.wait(wait)
+        requested = _update_now.is_set()
         _update_now.clear()
         try:
             with db.connect() as conn:
                 if not enabled(conn):
-                    wait = 300
+                    wait = 300   # kapalıyken indirme yok; açılınca motor hazırlanır
                     continue
-                conn.execute("UPDATE av_engine_state SET update_running = true WHERE id = 1")
+                if requested:
+                    conn.execute("UPDATE av_engine_state SET update_running = true WHERE id = 1")
                 # Motor (ClamAV) eksikse ya da sürümü eskiyse önce o hazırlanır (bkz. provision.py; hazırsa yalnız dosya okur).
                 prov = provision.ensure(engine.CENTRAL, engine.DEVICE)
+                prov = prov[:1].upper() + prov[1:]
+                if not requested:
+                    if prov:
+                        log.warning("motor hazırlığı: %s", prov)
+                        conn.execute("UPDATE av_engine_state SET update_error = %s WHERE id = 1", (prov[:400],))
+                    publish_engine(conn, settings(conn))
+                    wait = UPDATE_RETRY if prov else None
+                    continue
                 before = engine.signatures().get("version", "")
                 err = engine.update_signatures() if engine.available() else ""
-                err = "; ".join(x for x in (prov[:1].upper() + prov[1:], err) if x)[:400]
+                err = "; ".join(x for x in (prov, err) if x)[:400]
                 after = engine.signatures().get("version", "")
                 conn.execute(
                     """UPDATE av_engine_state SET update_running = false, update_error = %s, sig_checked_at = now(),
@@ -405,9 +418,18 @@ def update_loop() -> None:
                 elif after != before:
                     activity.record(conn, f"Antivirüs imzaları güncellendi ({after})", "info", "antivirus")
                 publish_engine(conn, settings(conn))
-                wait = UPDATE_RETRY if err else UPDATE_EVERY + random.uniform(0, 1800)
+                wait = UPDATE_RETRY if prov else None
         except Exception:  # noqa: BLE001
             log.exception("imza güncelleme döngüsü")
+            if requested:
+                # İsteyen (zamanlanmış görev) sonucu sig_checked_at'in değişmesinden anlar: hata da sonuçtur.
+                try:
+                    with db.connect() as conn:
+                        conn.execute("""UPDATE av_engine_state SET update_running = false, sig_checked_at = now(),
+                                          update_error = 'İmza güncellemesi beklenmedik hatayla kesildi (antivirüs günlüğü)'
+                                        WHERE id = 1""")
+                except Exception:  # noqa: BLE001
+                    pass
             wait = UPDATE_RETRY
 
 

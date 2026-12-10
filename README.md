@@ -23,6 +23,13 @@ indirme, `/data/ext/antivirus/engine` altında ~60 MB). Kesilen indirme kaldığ
 inene dek Sağlık ▸ Antivirüs motorun durumunu gösterir. Eklenti Ayarlar ▸ Eklentiler'den kapatılabilir: yeni tarama
 başlamaz, imzalar güncellenmez, sekme ve API uçları kapanır.
 
+İmzalar (ClamAV freshclam) yalnız istenince güncellenir: Sistem ▸ Zamanlanmış görevler ▸ **Antivirüs imzalarını güncelle**
+(`av_signatures_update`, cihazsız sunucu görevi; varsayılan 4 saatte bir, dakikası kurulum başına rastgele — göç 002) ve
+sekmedeki «İmzaları güncelle». İkisi de antivirüs sürecine `NOTIFY ankamon_antivirus 'update'` gönderir; görev sonucu
+`av_engine_state`'ten bekler. Harici araç güncellemesi olduğundan görev yalnız sistem sahibi `ankamon` hesabına görünür
+(çekirdek `Core\ExternalToolUpdates`; kullanıcı isteği 2026-12-10). Süreçte sabit aralıklı imza denetimi yoktur; açılışta
+yalnız sabit sürümlü motor hazırlanır.
+
 ## Ne yapar?
 
 - **Nerede taranır?** Küçük dizin ve belleği az cihaz **merkezde** (dosyalar şifreli SSH akışıyla Ankamon'a gelir, cihaza
